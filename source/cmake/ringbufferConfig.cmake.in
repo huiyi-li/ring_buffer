@@ -1,0 +1,5 @@
+# source/cmake/ringbufferConfig.cmake.in
+@PACKAGE_INIT@
+
+include("${CMAKE_CURRENT_LIST_DIR}/ringbufferTargets.cmake")
+check_required_components(ringbuffer)

@@ -1,54 +1,69 @@
-#ifndef _RING_BUFFER_H_
-#define _RING_BUFFER_H_
+#ifndef RING_BUFFER_H
+#define RING_BUFFER_H
+
+#include <stdint.h>
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+typedef struct {
+    uint32_t in;      // 写入位置（单调递增）
+    uint32_t out;     // 读取位置（单调递增）
+    uint32_t size;    // 缓冲区大小（必须是 2 的幂）
+    uint8_t* buffer;  // 数据缓冲区
+} ring_fifo_t;
 
-#include "stdint.h"
+#ifndef r_malloc
+#define r_malloc malloc
+#endif
 
-/*判断宏，防止数据越界*/
-#define min(x,y)    ((x) < (y) ? (x) : (y))
-typedef struct
-{
-    uint8_t* buffer;/*缓冲区数组指针*/
-    uint32_t size;/*环形队列使用的数组大小*/
-    volatile uint32_t in;/*指示添加到缓冲区buff的标志位*/
-    volatile uint32_t out;/*指示从缓冲区取出数据的标志位*/
-}ring_fifo_t;
+#ifndef min
+#define min(a, b) ((a) < (b) ? (a) : (b))
+#endif
 
-/*内存分配定义函数*/
-#define r_malloc    malloc
+// === 配置选项 ===
+// #define RING_FIFO_OVERWRITE   // 取消注释以启用覆盖模式
 
-// typedef char    bool;
+// === 函数声明 ===
+ring_fifo_t* ring_fifo_init(uint32_t size);        // size 必须是 2 的幂
+// 静态初始化：用户传入结构体和缓冲区
+int ring_fifo_init_static(ring_fifo_t* fifo, uint8_t* buffer, uint32_t size);
 
+void         ring_fifo_free(ring_fifo_t* fifo);
 
-//#ifndef TRUE
-//#define TRUE 1
-//#endif
+int          ring_fifo_is_empty(const ring_fifo_t* fifo);
+int          ring_fifo_is_full(const ring_fifo_t* fifo);   // 仅在非覆盖模式有意义
 
-//#ifndef FALSE
-//#define FALSE 0
-//#endif
+uint32_t     ring_fifo_used(const ring_fifo_t* fifo);      // 已用字节数
+uint32_t     ring_fifo_free_space(const ring_fifo_t* fifo); // 剩余空间（非覆盖模式下最大可写）
 
-//#ifndef NULL
-//#define NULL (void*)0
-//#endif
+// 单字节操作
+uint32_t     ring_fifo_put_char(ring_fifo_t* fifo, uint8_t data);
+uint32_t     ring_fifo_get_char(ring_fifo_t* fifo, uint8_t* ch);
+uint32_t     ring_fifo_peek_char(const ring_fifo_t* fifo, uint8_t* ch);
 
-ring_fifo_t* ring_fifo_init(uint32_t size);
-void ring_buffer_free(ring_fifo_t* ptr);
-uint32_t peek_ring_fifo_char(ring_fifo_t* fifo_ptr, uint8_t* ch);
-uint32_t read_ring_fifo_char(ring_fifo_t* fifo_ptr, uint8_t* ch);
-uint32_t write_ring_fifo_char(ring_fifo_t* fifo_ptr, uint8_t data);
-uint32_t get_ring_buff_used(ring_fifo_t* fifo_ptr);
-uint32_t get_ring_buff_have(ring_fifo_t* fifo_ptr);
-uint32_t read_ring_fifo(ring_fifo_t* fifo_ptr, uint8_t* buffer, uint32_t len);
-uint32_t peek_ring_fifo(ring_fifo_t* fifo_ptr, uint8_t* buffer, uint32_t len);
-uint32_t write_ring_fifo(ring_fifo_t* fifo_ptr, uint8_t* buffer, uint32_t len);
+// 多字节操作
+uint32_t     ring_fifo_put(ring_fifo_t* fifo, const uint8_t* data, uint32_t len);
+uint32_t     ring_fifo_get(ring_fifo_t* fifo, uint8_t* buf, uint32_t len);
+uint32_t     ring_fifo_peek(const ring_fifo_t* fifo, uint8_t* buf, uint32_t len);
+
+// ====== DMA 辅助接口 ======
+// 获取可写入的连续内存段（用于 DMA 接收等）
+void* ring_fifo_dma_get_write_ptr(ring_fifo_t* fifo, uint32_t* len);
+
+// 通知：已通过 DMA 写入了 'written' 字节
+void ring_fifo_dma_write_complete(ring_fifo_t* fifo, uint32_t written);
+
+// 获取可读取的连续内存段（用于 DMA 发送等）
+void* ring_fifo_dma_get_read_ptr(ring_fifo_t* fifo, uint32_t* len);
+
+// 通知：已通过 DMA 读取了 'read' 字节
+void ring_fifo_dma_read_complete(ring_fifo_t* fifo, uint32_t read);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif 
+#endif // RING_BUFFER_H
