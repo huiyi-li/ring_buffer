@@ -60,13 +60,13 @@ int ring_fifo_is_full(const ring_fifo_t* fifo)
 {
     if (!fifo) return 1;
     // 满：再写一个就等于 out（牺牲一个单元）
-    return (((fifo->in + 1) & mask(fifo)) == (fifo->out & mask(fifo)));
+    return (ring_fifo_used(fifo) == fifo->size - 1);
 }
 
 uint32_t ring_fifo_used(const ring_fifo_t* fifo)
 {
     if (!fifo) return 0;
-    return (fifo->in - fifo->out) & mask(fifo); // uint32_t 自动处理 wrap
+    return (fifo->in - fifo->out); // uint32_t 自动处理 wrap
 }
 
 uint32_t ring_fifo_free_space(const ring_fifo_t* fifo)
